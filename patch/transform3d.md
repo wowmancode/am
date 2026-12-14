@@ -16,13 +16,32 @@ This is a perspective transform of a flat layer, including images, shapes, text,
 
 Orientation is calculated in the vertex shader, with one source sample per fragment. With depth and tilt at zero the shader returns the original pixel directly. No projection effect is attached until a 3D value/keyframe is changed. Preview and export use the same projection independent of framebuffer resolution.
 
-The existing timeline layer order determines stacking. This does not introduce a shared scene camera, mesh extrusion, depth-buffer intersections, or automatic sorting of layers by Z. Selection outlines and XY motion paths remain the native planar guides.
+## Intersections and particles
+
+During preview and export, the drawing loop evaluates each active layer’s Position Z at the current frame. Positive values go behind layers at zero, negative values come forward. Layers without a 3D effect sit at zero. Equal flat depths preserve timeline order. Nested groups form their own scene, so their children interact inside that group. Selection outlines and XY motion paths remain planar.
+
+The renderer splits a tilted plane into depth intervals and composites those pieces around flat surfaces. Two tilted planes use extra intervals to approximate their intersection. To limit rendering work, each frame allows up to 64 additional passes for splitting, shared across tilted surfaces. Closely spaced crossings in dense scenes may show stepping. A layer with many effects is more expensive to split. The original scene and timeline stay intact.
+
+Choose the dotted **3D** tile in Shape. This creates a rectangle named **3D Particles** with a procedural effect and a transform. Resize the rectangle to set the emitter area. Open Effects → 3D Particles to change count (1–256), depth range, radius, size variation, horizontal and vertical speed, drift, frequency, softness, opacity, twinkle, seed, and red, green and blue levels. Particles occupy up to eight depth planes centered on the layer’s animated Z. The same seed and time reproduce the same particle positions.
+
+## Projects and effects
+
+From **Backup & Import**, choose **Back up all projects** to save a ZIP of local UUID-named project XML files. Linked media, fonts and custom shader definitions are separate. Keep those available when moving to another device. **Import all projects** checks the ZIP, validates each XML using the native scene reader and stages files before adding them. It skips IDs already present, including projects with pending recovery files. There are limits of 32 MiB per XML and 512 MiB of total uncompressed data. **Import project XML** still opens the native single-project importer.
+
+Recent effects use the name stored with a custom effect when it loads or changes. Other effects use the existing translated title. Border & Shadow suppresses switch callbacks during view binding, skips stale border clicks and defers adapter use until initialization.
+
+## Device checks
+
+1. Make a backup of two projects. Import it into a fresh installation and check the titles, timelines and media links. Reimport it and verify the skip count.
+2. Save a custom effect, apply it, check its name in Recents, rename it and reopen the app.
+3. Enable a border and a shadow, close and reopen Border & Shadow, then delete a border, undo and reopen again.
+4. Move a rectangle through a particle cloud from Z = 400 to −400, then rotate it around X. Compare preview and export at the same frames. Confirm no extra layers appear after saving and reopening.
 
 ## Build and validation
 
 The helper is maintained as Java in `patch/java/com/wowmancode/customfx/Transform3dUi.java`. The build generates compile-time stubs from the source APK's exact public method descriptors, builds only the helper classes with Java 8 bytecode, then converts them to smali in the smallest DEX. App, Android, and Kotlin stubs are never packaged. Tool downloads have pinned SHA-256 values. The immutable copy adapters are generated from the native method signatures, using Kotlin masks to preserve unrelated fields.
 
-Every build checks the helper's native method references against the actual APK, including inheritance, access, static calls, and interface dispatch. The current nine helpers resolve 73 native calls. Hook anchors reject changed native callbacks instead of guessing. Repeated injection is checked locally, and the complete DEX is reassembled from the original APK.
+Every build checks the helper's native method references against the actual APK, including inheritance, access, static calls, and interface dispatch. Hook anchors reject changed native callbacks instead of guessing. Repeated injection of the scene tools is checked locally, and the complete DEX is reassembled from the original APK.
 
 `check-transform3d-keyframes.py` executes the compiled axis path serialization/restoration and the APK's actual reference-parser smali in a bounded interpreter, with mocked Kotlin reflection/model objects. Twelve round trips cover all three new axes, nested animator indices/properties, stable axis identity, and existing native paths. It also reproduces rejection of the previous `Object.toString()` reference and checks the synthetic path's scope. Unknown instructions/APIs fail the check. This verifies the reference round trip; it does not substitute for touch/keyframe playback tests on a phone.
 

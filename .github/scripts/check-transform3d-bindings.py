@@ -8,12 +8,12 @@ from pathlib import Path
 def check(decoded):
     index={str(p.relative_to(base))[:-6]:p for base in decoded.glob('smali*')
            if base.is_dir() for p in base.rglob('*.smali')}
-    helpers=[p for name,p in index.items() if name.startswith(('com/wowmancode/customfx/Transform3d','com/wowmancode/customfx/NullLayerUi'))]
+    helpers=[p for name,p in index.items() if name.startswith(('com/wowmancode/customfx/Transform3d','com/wowmancode/customfx/NullLayerUi','com/wowmancode/customfx/ProjectArchive','com/wowmancode/customfx/SceneDepth'))]
     assert len(helpers)>=9, 'missing compiled 3D helpers'
     count=0
     for path in helpers:
         for opcode,owner,signature in re.findall(r'(invoke-[\w/]+) \{[^}]*\}, L([^;]+);->([^\n]+)',path.read_text()):
-            if not owner.startswith(('com/alightcreative/','i1/','l1/','n2/','f3/')):continue
+            if not owner.startswith(('com/alightcreative/','i1/','i2/','h1/','l1/','n2/','f3/')):continue
             cls=owner
             while cls in index:
                 source=index[cls].read_text()

@@ -191,6 +191,7 @@
     move-result-object v3
     invoke-static {v2, v3}, Lcom/wowmancode/customfx/CustomEffectsBridge;->writeFile(Ljava/io/File;Ljava/lang/String;)V
 
+    invoke-static {p1, p2}, Lcom/wowmancode/customfx/SceneDepth;->remember(Ljava/lang/String;Ljava/lang/String;)V
     # Register the generated effect, including any detected slider params.
     invoke-static {p1, p4}, Lcom/wowmancode/customfx/CustomEffectsLoader;->registerEffect(Ljava/lang/String;Ljava/lang/String;)Z
     move-result v0
@@ -231,6 +232,8 @@
     invoke-direct {v2, v0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
     invoke-virtual {v2}, Ljava/io/File;->delete()Z
 
+    const/4 v0, 0x0
+    invoke-static {p1, v0}, Lcom/wowmancode/customfx/SceneDepth;->remember(Ljava/lang/String;Ljava/lang/String;)V
     # Unregister from effect map
     invoke-static {p1}, Lcom/wowmancode/customfx/CustomEffectsLoader;->unregisterEffect(Ljava/lang/String;)V
     :try_end

@@ -567,6 +567,7 @@ def main() -> None:
     patch_effect_loader(decoded)
     patch_effect_browser(decoded)
     patch_project_import(decoded)
+    subprocess.run([sys.executable, str(Path(__file__).with_name("inject-scene-tools.py")), str(decoded)], check=True)
     patch_effect_number_edit(decoded)
     patch_scene_overlay(decoded)
     patch_native_preview(decoded)

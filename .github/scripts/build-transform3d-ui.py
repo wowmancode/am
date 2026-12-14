@@ -8,6 +8,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,7 +23,10 @@ TOOLS = {
 }
 SCENE = 'com/alightcreative/app/motion/scene/'
 METHODS = {
-    SCENE+'SceneElement': {'getVisualEffects','getVisualEffectOrder','getTransform','copy$default'},
+    'i2/l': {'n'},
+    'h1/f0': {'<init>', 'a', 'b', 'c'},
+    SCENE+'serializer/SceneSerializerKt': {'unserializeScene'},
+    SCENE+'SceneElement': {'getId','getStartTime','getEndTime','getHidden','getVisualEffects','getVisualEffectOrder','getTransform','copy$default'},
     SCENE+'KeyableTransform': {'getRotation','valueAtTime','copy$default'},
     SCENE+'Transform': {'getLocation','getRotation'},
     SCENE+'Vector2D': {'getX','getY'},
@@ -117,23 +121,26 @@ def compile_ui(decoded, destination):
             values[-2]=str(~sum(1<<(field-1) for field in changed))
             return cls.replace('/','.')+'.copy$default('+', '.join(values)+')'
         effect_copy=copy(SCENE+'SceneElement',{0:'element',24:'effects',25:'order'},[24,25])
+        particles_copy=copy(SCENE+'SceneElement',{0:'element',5:'"3D Particles"',24:'effects',25:'order'},[5,24,25])
         transform_copy=copy(SCENE+'KeyableTransform',{0:'element.getTransform()',4:'rotation'},[4])
         rotation_copy=copy(SCENE+'SceneElement',{0:'element',6:transform_copy},[6])
         native=work/'Transform3dCopies.java'
         native.write_text('package com.wowmancode.customfx;\nimport com.alightcreative.app.motion.scene.*;\n'
             'final class Transform3dCopies {\nstatic SceneElement effects(SceneElement element, java.util.Map effects, java.util.List order) {return '+effect_copy+';}\n'
+            'static SceneElement particles(SceneElement element, java.util.Map effects, java.util.List order) {return '+particles_copy+';}\n'
             'static SceneElement rotation(SceneElement element, Keyable rotation) {return '+rotation_copy+';}\n}')
         classpath=os.pathsep.join(str(cache/n) for n in ('android.jar','kotlin.jar'))
         subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','8','-target','8','-Xlint:-options','-classpath',classpath,'-d',str(classes),*[str(p) for p in stubs.rglob('*.java')]],check=True)
-        subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','8','-target','8','-Xlint:-options','-classpath',classpath+os.pathsep+str(classes),'-d',str(helper),str(native),str(ROOT/'patch/java/com/wowmancode/customfx/Transform3dUi.java'),str(ROOT/'patch/java/com/wowmancode/customfx/NullLayerUi.java')],check=True)
+        subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','8','-target','8','-Xlint:-options','-classpath',classpath+os.pathsep+str(classes),'-d',str(helper),str(native),*[str(p) for p in (ROOT/'patch/java/com/wowmancode/customfx').glob('*.java')]],check=True)
+        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-cp",str(helper),"-d",str(classes),str(ROOT/"patch/tests/ProjectsZipTest.java")],check=True)
+        subprocess.run(["java","-ea","-cp",str(classes)+os.pathsep+str(helper),"com.wowmancode.customfx.ProjectsZipTest",str(work)],check=True,stdout=sys.stderr)
         dex=work/'dex';dex.mkdir()
-        subprocess.run(['java','-cp',str(cache/'r8.jar'),'com.android.tools.r8.D8','--min-api','21','--lib',str(cache/'android.jar'),'--classpath',str(classes),'--classpath',str(cache/'kotlin.jar'),'--output',str(dex),*[str(p) for p in helper.rglob('*.class')]],check=True)
+        subprocess.run(['java','-cp',str(cache/'r8.jar'),'com.android.tools.r8.D8','--min-api','21','--lib',str(Path(shutil.which("java")).resolve().parents[1]),'--lib',str(cache/'android.jar'),'--classpath',str(classes),'--classpath',str(cache/'kotlin.jar'),'--output',str(dex),*[str(p) for p in helper.rglob('*.class')]],check=True)
         smali=work/'smali'
         wrapper=work/'Disassemble.java'
         wrapper.write_text('import java.io.File; import com.android.tools.smali.dexlib2.*; import com.android.tools.smali.dexlib2.iface.*; import com.android.tools.smali.baksmali.*; public class Disassemble { public static void main(String[] args) { MultiDexContainer dex= DexFileFactory.loadDexContainer(new File(args[0]),new Opcodes(21,-1)); BaksmaliOptions options=new BaksmaliOptions(); options.parameterRegisters=true; options.localsDirective=true; Baksmali.disassembleDexFile(dex.getEntry((String)dex.getDexEntryNames().get(0)).getDexFile(),new File(args[1]),2,options); }}')
         subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-cp',str(cache/'apktool.jar'),'-d',str(classes),str(wrapper)],check=True)
         subprocess.run(['java','-cp',str(classes)+os.pathsep+str(cache/'apktool.jar'),'Disassemble',str(dex/'classes.dex'),str(smali)],check=True)
-        import shutil
         for p in smali.rglob('*.smali'):
             target=destination/p.relative_to(smali);target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,target)
         print('  Compiled native transform and Null-layer UI helpers against the APK API',file=sys.stderr)

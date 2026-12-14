@@ -12,6 +12,8 @@
         <spinner id="depth" default="0.0" min="-100000" max="100000" step="1" label="@string/depth" />
         <spinner id="rotateX" default="0.0" min="-100000" max="100000" step="0.1" type="angle" label="@string/rotateX" />
         <spinner id="rotateY" default="0.0" min="-100000" max="100000" step="0.1" type="angle" label="@string/rotateY" />
+        <spinner id="clipLow" default="0" min="-10000000" max="10000000" step="1" label="Near clip" />
+        <spinner id="clipHigh" default="0" min="-10000000" max="10000000" step="1" label="Far clip" />
     </params>
     <shader type="vertex"><![CDATA[
 precision highp float;
@@ -48,6 +50,11 @@ void main() {
     if (abs(denominator) < 0.00001) { gl_FragColor = vec4(0.0); return; }
     float distance = planeNormal.z * (focal + depth) / denominator;
     if (distance <= 0.00001) { gl_FragColor = vec4(0.0); return; }
+    float worldZ = (distance - 1.0) * focal;
+    if (clipHigh > clipLow && (worldZ < clipLow || worldZ >= clipHigh)) {
+        gl_FragColor = vec4(0.0);
+        return;
+    }
     vec3 hit = vec3(distance * pixel, distance * focal - focal - depth);
     vec2 local = vec2(dot(hit, planeX), dot(hit, planeY));
     vec2 layer = local / size * vec2(1.0, -1.0) + pivot;

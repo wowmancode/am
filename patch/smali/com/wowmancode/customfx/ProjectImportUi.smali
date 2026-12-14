@@ -37,7 +37,7 @@
 
     new-instance v5, Landroid/widget/TextView;
     invoke-direct {v5, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-    const-string v6, "Import Project XML"
+    const-string v6, "Backup & Import"
     invoke-virtual {v5, v6}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     const/16 v6, 0x11
     invoke-virtual {v5, v6}, Landroid/widget/TextView;->setGravity(I)V
@@ -65,19 +65,11 @@
 .end method
 
 .method public onClick(Landroid/view/View;)V
-    .registers 5
+    .registers 3
     invoke-virtual {p1}, Landroid/view/View;->getContext()Landroid/content/Context;
     move-result-object v0
     check-cast v0, Landroid/app/Activity;
-    new-instance v1, Landroid/content/Intent;
-    const-string v2, "android.intent.action.OPEN_DOCUMENT"
-    invoke-direct {v1, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
-    const-string v2, "android.intent.category.OPENABLE"
-    invoke-virtual {v1, v2}, Landroid/content/Intent;->addCategory(Ljava/lang/String;)Landroid/content/Intent;
-    const-string v2, "*/*"
-    invoke-virtual {v1, v2}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
-    const v2, 0x4a4d
-    invoke-virtual {v0, v1, v2}, Landroid/app/Activity;->startActivityForResult(Landroid/content/Intent;I)V
+    invoke-static {v0}, Lcom/wowmancode/customfx/ProjectArchive;->menu(Landroid/app/Activity;)V
     return-void
 .end method
 
@@ -85,6 +77,9 @@
 # because document providers often report application/xml or octet-stream.
 .method public static onActivityResult(Landroid/app/Activity;IILandroid/content/Intent;)Z
     .registers 7
+    invoke-static {p0, p1, p2, p3}, Lcom/wowmancode/customfx/ProjectArchive;->result(Landroid/app/Activity;IILandroid/content/Intent;)Z
+    move-result v0
+    if-nez v0, :handled
     const v0, 0x4a4d
     if-ne p1, v0, :not_ours
     const/4 v0, -0x1

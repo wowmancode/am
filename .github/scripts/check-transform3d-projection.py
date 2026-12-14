@@ -5,6 +5,7 @@ Checks perspective direction, X/Y rotations, native Z/XY mapping, pivot,
 transparency, back faces, near-camera clipping, and preview/export scales.
 """
 import importlib.util
+import xml.etree.ElementTree as ET
 from pathlib import Path
 import moderngl
 import numpy as np
@@ -45,6 +46,42 @@ def reference(width,height,layer_size,pivot,depth,rx,ry,native,image):
 def matrix_uniform(program,name,matrix):
     expanded=np.eye(4,dtype='f4');expanded[np.ix_([0,1,3],[0,1,3])]=matrix
     program[name].write(expanded.tobytes())
+
+
+def check_particles(ctx):
+    path = GPU.ROOT / 'patch/effects/internal-particles.xml'
+    program = ctx.program(vertex_shader=GPU.vertex_for(path), fragment_shader=GPU.desktop(GPU.CHECK.assemble(path)))
+    vao = ctx.vertex_array(program, [])
+    target = ctx.simple_framebuffer((128,128), components=4, dtype='f4')
+    target.use()
+    matrix_uniform(program, 'acScreenToLayer', np.eye(3))
+    program['acLayerSize'].value = (200,200)
+    for spinner in ET.parse(path).findall('params/spinner'):
+        key = spinner.get('id')
+        if key in program:
+            program[key].value = float(spinner.get('default'))
+
+    def sample(seed, time, opacity=1):
+        program['seed'].value = seed
+        program['amount'].value = 8
+        program['acTime'].value = time
+        program['opacity'].value = opacity
+        vao.render(vertices=3)
+        pixels = np.frombuffer(target.read(components=4, dtype='f4'), dtype='f4').reshape(-1,4)
+        assert np.isfinite(pixels).all() and pixels.min() >= 0 and pixels.max() <= 1
+        assert (pixels[:,:3] <= pixels[:,3:]).all()
+        return pixels
+
+    a = sample(1,0)
+    assert 0 < a[:,3].sum() < 1024
+    assert np.array_equal(a, sample(1,0))
+    assert not np.array_equal(a, sample(102,0))
+    assert not np.array_equal(a, sample(1,1))
+    assert not sample(1,1,0).any()
+    target.release()
+    vao.release()
+    program.release()
+    print('PASS particle animation, seed repeatability, opacity and premultiplied color')
 
 
 def main():
@@ -91,7 +128,23 @@ def main():
             result=np.frombuffer(framebuffer.read(components=4,dtype='f4'),dtype='f4')
             assert np.all(np.isfinite(result)) and np.max(np.abs(result))<.0001,(depth,rx,ry)
             total+=1
+        # Opposite sides of a tilted plane must composite on opposite sides
+        # of a flat layer at Z=0, with no gap or double-rendered pixels.
+        program['depth'].value=0
+        program['rotateY'].value=40
+        program['rotateX'].value=0
+        def band(low,high):
+            program['clipLow'].value=low
+            program['clipHigh'].value=high
+            vao.render(vertices=3)
+            return np.frombuffer(framebuffer.read(components=4,dtype='f4'),dtype='f4').reshape(height,width,4)
+        far=band(0,1e7)
+        near=band(-1e7,0)
+        assert far[:,:width//2].any() and not far[:,width//2:].any()
+        assert near[:,width//2:].any() and not near[:,:width//2].any()
+        assert np.array_equal(far+near,band(0,0))
         framebuffer.release();texture.release()
+    check_particles(ctx)
     print(f'PASS {total} 3D projection comparisons; maximum RGBA difference {worst:.8f}')
     vao.release();program.release();ctx.release()
 
