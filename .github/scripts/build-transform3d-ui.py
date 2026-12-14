@@ -132,12 +132,12 @@ def compile_ui(decoded, destination):
         classpath=os.pathsep.join(str(cache/n) for n in ('android.jar','kotlin.jar'))
         subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','8','-target','8','-Xlint:-options','-classpath',classpath,'-d',str(classes),*[str(p) for p in stubs.rglob('*.java')]],check=True)
         subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','8','-target','8','-Xlint:-options','-classpath',classpath+os.pathsep+str(classes),'-d',str(helper),str(native),*[str(p) for p in (ROOT/'patch/java/com/wowmancode/customfx').glob('*.java')]],check=True)
-        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-cp",str(helper),"-d",str(classes),str(ROOT/"patch/tests/ProjectsZipTest.java")],check=True)
+        subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","--release","8","-cp",str(helper),"-d",str(classes),str(ROOT/"patch/tests/ProjectsZipTest.java")],check=True)
         subprocess.run(["java","-ea","-cp",str(classes)+os.pathsep+str(helper),"com.wowmancode.customfx.ProjectsZipTest",str(work)],check=True,stdout=sys.stderr)
         # D8 8.3 cannot read the Java 25 runtime classes on hosted runners.
-        java_lib = os.environ.get("JAVA_HOME_21_X64") or Path(shutil.which("java")).resolve().parents[1]
+        java_lib = Path(os.environ.get("JAVA_HOME_21_X64") or Path(shutil.which("java")).resolve().parents[1])
         dex=work/'dex';dex.mkdir()
-        subprocess.run(['java','-cp',str(cache/'r8.jar'),'com.android.tools.r8.D8','--min-api','21','--lib',str(java_lib),'--lib',str(cache/'android.jar'),'--classpath',str(classes),'--classpath',str(cache/'kotlin.jar'),'--output',str(dex),*[str(p) for p in helper.rglob('*.class')]],check=True)
+        subprocess.run([str(java_lib/'bin/java'),'-cp',str(cache/'r8.jar'),'com.android.tools.r8.D8','--min-api','21','--lib',str(java_lib),'--lib',str(cache/'android.jar'),'--classpath',str(classes),'--classpath',str(cache/'kotlin.jar'),'--output',str(dex),*[str(p) for p in helper.rglob('*.class')]],check=True)
         smali=work/'smali'
         wrapper=work/'Disassemble.java'
         wrapper.write_text('import java.io.File; import com.android.tools.smali.dexlib2.*; import com.android.tools.smali.dexlib2.iface.*; import com.android.tools.smali.baksmali.*; public class Disassemble { public static void main(String[] args) { MultiDexContainer dex= DexFileFactory.loadDexContainer(new File(args[0]),new Opcodes(21,-1)); BaksmaliOptions options=new BaksmaliOptions(); options.parameterRegisters=true; options.localsDirective=true; Baksmali.disassembleDexFile(dex.getEntry((String)dex.getDexEntryNames().get(0)).getDexFile(),new File(args[1]),2,options); }}')
