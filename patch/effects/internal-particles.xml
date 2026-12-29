@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<effect id="com.wowmancode.internal.particles" name="3D Particles" desc="A moving cloud with depth. Resize the shape to change the emitter area." category="procedural" tags="procedural,random,raster" internal="true">
+    <params>
+        <texture id="inputImg" srcType="content" />
+        <spinner id="amount" default="64" min="1" max="256" step="1" label="Particle count" />
+        <spinner id="spreadZ" default="600" min="0" max="3000" step="1" label="Depth range" />
+        <spinner id="radius" default="4" min="0.1" max="100" step="0.1" label="Radius" />
+        <spinner id="variation" default="0.65" min="0" max="1" step="0.01" label="Size variation" />
+        <spinner id="speedX" default="4" min="-500" max="500" step="0.5" label="Horizontal speed" />
+        <spinner id="speedY" default="-18" min="-500" max="500" step="0.5" label="Vertical speed" />
+        <spinner id="drift" default="12" min="0" max="250" step="0.5" label="Drift" />
+        <spinner id="frequency" default="1" min="0" max="20" step="0.1" label="Drift frequency" />
+        <spinner id="softness" default="0.3" min="0" max="1" step="0.01" label="Softness" />
+        <spinner id="opacity" default="1" min="0" max="1" step="0.01" label="Opacity" />
+        <spinner id="twinkle" default="0.25" min="0" max="1" step="0.01" label="Twinkle" />
+        <spinner id="seed" default="1" min="0" max="10000" step="1" label="Random seed" />
+        <spinner id="red" default="0.6" min="0" max="1" step="0.01" label="Red" />
+        <spinner id="green" default="0.9" min="0" max="1" step="0.01" label="Green" />
+        <spinner id="blue" default="1" min="0" max="1" step="0.01" label="Blue" />
+    </params>
+    <shader type="fragment" precision="high"><![CDATA[
+vec3 particleNoise(float index) {
+    vec3 p = fract(index * vec3(0.1031, 0.11369, 0.13787));
+    p += dot(p, p.yzx + 19.19);
+    return fract((p.xxy + p.yzz) * p.zyx);
+}
+void main() {
+    vec2 size = max(abs(acLayerSize), vec2(1.0));
+    vec2 uv = vec2(acLayerNorm.x, 1.0 - acLayerNorm.y);
+    float t = acTime - acStartTime;
+    float alpha = 0.0;
+    for (int i = 0; i < 32; ++i) {
+        if (float(i) >= amount) break;
+        vec3 rnd = particleNoise(float(i) + seed + 1.0);
+        float phase = rnd.z * 6.2831853 + t * frequency * (0.5 + rnd.x);
+        vec2 offset = t * vec2(speedX, speedY) + drift * vec2(sin(phase), cos(phase*0.7));
+        vec2 delta = (fract(uv - rnd.xy - offset / size + 0.5) - 0.5) * size;
+        float r = radius * mix(1.0, 0.2 + 0.8*rnd.z, variation);
+        float a = 1.0 - smoothstep(max(0.0, r*(1.0-softness)-0.35), r+0.35, length(delta));
+        a *= opacity * mix(1.0, 0.5 + 0.5*sin(phase*2.0), twinkle);
+        alpha += (1.0-alpha)*a;
+    }
+    gl_FragColor = vec4(vec3(red,green,blue)*alpha, alpha);
+}
+    ]]></shader>
+</effect>

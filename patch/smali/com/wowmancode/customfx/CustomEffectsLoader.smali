@@ -91,6 +91,7 @@
     invoke-static {v5}, Lcom/wowmancode/customfx/CustomEffectsLoader;->parseEffect(Ljava/lang/String;)Lcom/alightcreative/app/motion/scene/visualeffect/VisualEffect;
     move-result-object v5
 
+    invoke-static {v7, v8}, Lcom/wowmancode/customfx/SceneDepth;->remember(Ljava/lang/String;Ljava/lang/String;)V
     # Put it in the map
     invoke-interface {v10, v7, v5}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 

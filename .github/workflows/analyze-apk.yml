@@ -9,22 +9,36 @@ permissions:
 jobs:
   analyze:
     runs-on: ubuntu-latest
+    env:
+      APKM_ASSET: com.alightcreative.motion_5.0.273.1028433-1028433_4arch_7dpi_24lang_c3a6043d0b55989c6bf97cf2d784ebc7_apkmirror.com.apkm
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download APK from private release
+      - name: Download APKM from private release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download am --repo "$GITHUB_REPOSITORY" --pattern 'Alight.Motion.apk' --clobber
+        run: gh release download am-new --repo "$GITHUB_REPOSITORY" --pattern "$APKM_ASSET" --output source.apkm
 
       - name: Install analysis tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y apktool unzip binutils file
+          sudo apt-get install -y unzip binutils
+          curl -fsSL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+          echo 'c0350abbab5314248dfe2ee0c907def4edd14f6faef1f5d372d3d4abd28f0431  apktool.jar' | sha256sum -c -
 
       - name: Decode APK
-        run: apktool d -f Alight.Motion.apk -o decoded
+        shell: bash
+        run: |
+          unzip -p source.apkm base.apk > Alight.Motion.apk
+          java -jar apktool.jar d -p "${RUNNER_TEMP}/apktool-framework" -f Alight.Motion.apk -o decoded
+
+          # Native libraries live in the architecture splits.
+          mkdir -p splits
+          for split in x86 x86_64 armeabi_v7a arm64_v8a; do
+            unzip -p source.apkm "split_config.$split.apk" > "splits/$split.apk"
+            unzip -oq "splits/$split.apk" 'lib/*.so' -d decoded
+          done
 
       - name: Build report
         shell: bash
@@ -33,6 +47,11 @@ jobs:
           set +o pipefail
           mkdir -p report
           {
+            echo '=== APKM INFO ==='
+            unzip -p source.apkm info.json
+            echo
+            unzip -Z1 source.apkm '*.apk'
+            echo
             echo '=== APK INFO ==='
             ls -lh Alight.Motion.apk
             sha256sum Alight.Motion.apk
